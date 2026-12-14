@@ -1,10 +1,10 @@
-#!/bin/sh
+#!/usr/bin/env bash
 
 #
 # gpg-vault-password-file: script for managing an encrypted vault password file
 #
 
-PROGNAME=$(basename $0)
+PROGNAME=$(basename "$0")
 
 usage() {
   cat <<EOF
@@ -45,25 +45,26 @@ PASSWORD_SCRIPT=$1
 PASSWORD_CIPHERTEXT=$1.asc
 
 # Get the old password, if there is one
-if test -e ${PASSWORD_SCRIPT}; then
-  if test -x ${PASSWORD_SCRIPT}; then
+if test -e "${PASSWORD_SCRIPT}"; then
+  if test -x "${PASSWORD_SCRIPT}"; then
     # existing password is a script. Run it!
-    OLD_VAULT_PASSWORD="$(${PASSWORD_SCRIPT})"
-  elif test -f ${PASSWORD_SCRIPT}; then
+    OLD_VAULT_PASSWORD="$("$(realpath "${PASSWORD_SCRIPT}")")"
+  elif test -f "${PASSWORD_SCRIPT}"; then
     # existing password is plain. Cat it!
-    OLD_VAULT_PASSWORD="$(cat ${PASSWORD_SCRIPT})"
+    OLD_VAULT_PASSWORD="$(cat "${PASSWORD_SCRIPT}")"
   else
     echo "${PROGNAME}: ${PASSWORD_SCRIPT} is not a file" >&2
     exit 1
   fi
 
+  # shellcheck disable=SC2181  # status of whichever branch read the password
   if test $? -ne 0; then
     echo "${PROGNAME}: failed to read ${PASSWORD_SCRIPT}" >&2
     exit 1
   fi
 else
   # If the ciphertext exists, but not the script
-  if test -e ${PASSWORD_CIPHERTEXT}; then
+  if test -e "${PASSWORD_CIPHERTEXT}"; then
     echo "${PROGNAME}: refusing to overwrite ${PASSWORD_CIPHERTEXT}" >&2
     exit 1
   fi
@@ -71,7 +72,7 @@ fi
 
 # Get the new password, if there is one
 echo "Press Ctrl-c to abort without changing anything"
-read -s -p "Enter vault password [$(echo ${OLD_VAULT_PASSWORD} | sed 's/.*\(...\)/***\1/')]: " VAULT_PASSWORD
+read -r -s -p "Enter vault password${OLD_VAULT_PASSWORD:+ [keep current]}: " VAULT_PASSWORD
 echo
 if test -z "${VAULT_PASSWORD}"; then
   VAULT_PASSWORD="${OLD_VAULT_PASSWORD}"
@@ -82,11 +83,17 @@ if test -z "${VAULT_PASSWORD}"; then
   exit 1
 fi
 
-cat <<EOF > ${PASSWORD_SCRIPT}
+# encrypt before touching any file: they may hold the only copy of the old password
+if ! CIPHERTEXT=$(printf '%s\n' "${VAULT_PASSWORD}" | gpg --encrypt --armor --default-recipient-self); then
+  echo "${PROGNAME}: gpg failed, nothing changed" >&2
+  exit 1
+fi
+
+set -e
+printf '%s\n' "${CIPHERTEXT}" > "${PASSWORD_CIPHERTEXT}"
+cat <<EOF > "${PASSWORD_SCRIPT}"
 #!/bin/sh
 # !!! Written by gpg-vault-password-file !!!
-gpg --decrypt --batch < \$0.asc 2> /dev/null
+gpg --decrypt --batch < "\$0.asc" 2> /dev/null
 EOF
-chmod a+x ${PASSWORD_SCRIPT}
-echo "${VAULT_PASSWORD}" | gpg --encrypt --armor --default-recipient-self > ${PASSWORD_CIPHERTEXT}
-
+chmod a+x "${PASSWORD_SCRIPT}"

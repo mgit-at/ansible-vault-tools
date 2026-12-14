@@ -4,14 +4,20 @@
 # ansible-vault-merge: helper script for merging changes in ansible-vault file
 #
 
-PROGNAME=$(basename $0)
+PROGNAME=$(basename "$0")
 
 usage() {
-    cat <<EOF
+    cat <<USAGE
 usage: ${PROGNAME} [OPTION]... [--] BASE CURRENT OTHER [LOCATION]
 
   -h, --help Display this help
-EOF
+USAGE
+}
+
+# git only treats exit codes up to 128 as a conflict; CURRENT is still encrypted here
+die() {
+    echo "${PROGNAME}: ${LOCATION}: $*" >&2
+    exit 1
 }
 
 while test $# -gt 0; do
@@ -44,19 +50,47 @@ fi
 BASE=$1
 CURRENT=$2
 OTHER=$3
-LOCATION=$4
-
-set -e
+LOCATION=${4:-$CURRENT}
 
 echo "ansible-vault-merge ${LOCATION}"
 
-ansible-vault decrypt $BASE > /dev/null
-ansible-vault decrypt $CURRENT > /dev/null
-ansible-vault decrypt $OTHER > /dev/null
+# Plaintext only ever lives in here (mode 0700, RAM-backed where available), never in
+# the worktree, where git would pick it up after a failed merge.
+WORKDIR=$(mktemp -d "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/ansible-vault-merge.XXXXXX") \
+    || die "cannot create a temporary directory"
+trap 'rm -rf "$WORKDIR"' EXIT
+trap 'exit 1' HUP INT TERM
 
-if ! git merge-file -L CURRENT -L BASE -L OTHER $CURRENT $BASE $OTHER; then
+decrypt() {
+    if test -s "$1"; then
+        ansible-vault decrypt --output "$2" "$1" > /dev/null
+    else
+        # git passes an empty BASE when both sides added the file
+        : > "$2"
+    fi
+}
+
+# keeps the file name, so the editor detects the file type
+mkdir "$WORKDIR/merged" || die "cannot create a temporary directory"
+MERGED=$WORKDIR/merged/$(basename "$LOCATION")
+
+decrypt "$BASE" "$WORKDIR/base" || die "cannot decrypt the common ancestor"
+decrypt "$CURRENT" "$MERGED" || die "cannot decrypt the current version"
+decrypt "$OTHER" "$WORKDIR/other" || die "cannot decrypt the other version"
+
+git merge-file -L CURRENT -L BASE -L OTHER "$MERGED" "$WORKDIR/base" "$WORKDIR/other"
+conflicts=$?
+test $conflicts -le 127 || die "git merge-file failed"
+
+if test $conflicts -gt 0; then
     echo "Merge conflict; opening editor to resolve." >&2
-    ${EDITOR:-vi} $CURRENT
+    # unquoted: EDITOR may contain arguments
+    ${EDITOR:-vi} "$MERGED" || die "editor failed, conflict not resolved"
+    if grep -qE '^(<<<<<<< CURRENT|\|\|\|\|\|\|\| BASE|=======|>>>>>>> OTHER)$' "$MERGED"; then
+        die "conflict markers left, not resolved"
+    fi
 fi
 
-ansible-vault encrypt $CURRENT
+ansible-vault encrypt --output "$WORKDIR/encrypted" "$MERGED" > /dev/null \
+    || die "cannot encrypt the merge result"
+cat "$WORKDIR/encrypted" > "$CURRENT" || die "cannot write the merge result"

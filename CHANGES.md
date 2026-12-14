@@ -4,6 +4,17 @@
 
  * Fixed tabs in README
  * Add `git grep` section to README
+ * ansible-vault-merge: report a conflict when conflict markers are left,
+   instead of encrypting them into the merge result
+ * ansible-vault-merge: never write plaintext to the worktree; it was left there
+   when one of the versions could not be decrypted
+ * Add `ansible-vault-view`, a textconv helper that falls back to the encrypted
+   form
+ * gpg-vault-password-file: run with bash, `read -s` does not exist in dash
+ * gpg-vault-password-file: keep the old password file when gpg fails, and
+   passwords with backslashes intact
+ * gpg-vault-password-file: do not show the end of the current password
+ * Add `make test`
 
 ## v2.0.2 (2017-08-14)
 
