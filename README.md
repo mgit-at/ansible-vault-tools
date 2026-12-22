@@ -49,10 +49,13 @@ The configuration for the ansible-vault diff handler goes into
 ```ini
 # gitconfig
 [diff "ansible-vault"]
-	textconv = ansible-vault view
+	textconv = ansible-vault-view
 	# Do not cache the vault contents
 	cachetextconv = false
 ```
+
+`ansible-vault-view` shows vaults you have no password for in their encrypted
+form. With plain `ansible-vault view`, git aborts the whole diff on them.
 
 ## git grep
 
@@ -76,8 +79,12 @@ merged file is re-encrypted.
 # gitconfig
 [merge "ansible-vault"]
 	name = ansible-vault merge driver
-	driver = /usr/local/bin/ansible-vault-merge -- %O %A %B %P
+	driver = ansible-vault-merge -- %O %A %B %P
 ```
+
+If a version cannot be decrypted, the editor fails or conflict markers are left,
+git reports a conflict and your encrypted version stays in the worktree. To try
+again, run `git checkout --merge -- <file>`.
 
 ## ansible vault password caching
 
