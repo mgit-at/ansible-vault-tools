@@ -1,6 +1,6 @@
 # ansible-vault-tools changelog
 
-## v? (?)
+## v2.1.0 (2026-12-22)
 
  * Fixed tabs in README
  * Add `git grep` section to README

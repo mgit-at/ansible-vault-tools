@@ -1,0 +1,41 @@
+name: Release
+
+# Pushing a tag like v1.0.0 packs the scripts, attests the build provenance
+# and creates a draft release on GitHub with the tarball.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # signed build provenance attestations (Sigstore, keyless via the workflow's OIDC token)
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: pack
+        run: |
+          name=ansible-vault-tools-${GITHUB_REF_NAME#v}
+          mkdir -p "dist/$name/bin"
+          make install prefix="$PWD/dist/$name"
+          cp LICENSE README.md CHANGES.md "dist/$name/"
+          tar -C dist --owner=0 --group=0 -czf "dist/$name.tar.gz" "$name"
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/*.tar.gz
+      - run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes "See CHANGES.md" dist/*.tar.gz
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
