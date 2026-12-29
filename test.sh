@@ -105,6 +105,46 @@ EDITOR="$TMP/editor --wait" git merge -q -m merge --allow-unrelated-histories ma
 encrypted || fail "both sides added the file: not encrypted"
 ok "both sides added the file"
 
+git checkout -q main
+printf '#!/bin/sh\ntouch "%s/executed"\necho secret\n' "$TMP" > pw.sh
+chmod +x pw.sh
+OPT=--vault-password-file=pw.sh
+cp pw.sh "./$OPT"
+echo '*pw.sh diff=ansible-vault' >> .gitattributes
+git add -A
+git commit -qm option
+echo changed >> "./$OPT"
+git diff 2> /dev/null | grep -q '^+changed$' || fail "option-like file name: not shown"
+test ! -e "$TMP/executed" || fail "option-like file name: executed code from the repository"
+ok "option-like file name"
+git reset -q --hard HEAD~1
+
+echo dev > .git/dev
+echo prod > .git/prod
+cat > ansible.cfg <<'CFG'
+[defaults]
+vault_identity_list = dev@.git/dev, prod@.git/prod
+vault_encrypt_identity = dev
+CFG
+# commit_prod MESSAGE CONTENT
+commit_prod() {
+    printf '%b' "$2" > "$V"
+    ansible-vault encrypt --encrypt-vault-id prod "$V" > /dev/null 2>&1
+    git add -A
+    git commit -qm "$1"
+}
+commit_prod "prod base" 'a: 1\nb: 2\nc: 3\nd: 4\ne: 5\n'
+git checkout -qb prod-other
+commit_prod "prod other" 'a: 1\nb: 2\nc: 3\nd: 4\ne: other\n'
+git checkout -q main
+commit_prod "prod ours" 'a: ours\nb: 2\nc: 3\nd: 4\ne: 5\n'
+git merge -q -m merge prod-other > /dev/null 2>&1 || fail "vault ID: merge"
+head -n 1 "$V" | grep -q '^\$ANSIBLE_VAULT;1.2;AES256;prod$' || fail "vault ID: not kept"
+printf '[defaults]\nvault_password_file = .git/prod\n' > ansible.cfg
+test "$(ansible-vault view "$V" 2> /dev/null)" = "$(printf 'a: ours\nb: 2\nc: 3\nd: 4\ne: other')" \
+    || fail "vault ID: not encrypted with its password"
+ok "vault ID kept"
+
 PW="$TMP/vault pass"
 printf 'old\n' > "$PW"
 echo new | "$SRC/gpg-vault-password-file.sh" "$PW" > /dev/null 2>&1 && fail "password file: worked without a gpg key"
