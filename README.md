@@ -15,6 +15,20 @@ password file, `bash` and `gpg`.
 This is the maintained continuation of [building5/ansible-vault-tools][] by
 David M. Lee, developed by [mgIT][] since v2.1.0.
 
+### Changes since the original
+
+ * `ansible-vault-view`: vaults you can't decrypt show up encrypted, instead of
+   aborting the whole diff
+ * Safer merges: no plaintext in the worktree, leftover conflict markers and failed
+   decryption are reported as conflicts, and vault IDs are kept
+ * `gpg-vault-password-file`: keeps the old password file if gpg fails, and no longer
+   shows the end of the current password
+ * Enable the drivers only for trusted repositories, see [Security](#security)
+ * Tests, CI and releases with build provenance
+
+See [CHANGES.md](./CHANGES.md) for details. Report bugs as [issues][] and security
+problems [privately][].
+
 ## Installation
 
 ```bash
@@ -231,6 +245,8 @@ $ gpg-vault-password-file /path/to/vault_password_file
 
  [building5/ansible-vault-tools]: https://github.com/building5/ansible-vault-tools
  [mgIT]: https://www.mgit.at/
+ [issues]: https://github.com/mgit-at/ansible-vault-tools/issues
+ [privately]: https://github.com/mgit-at/ansible-vault-tools/security/advisories/new
  [releases]: https://github.com/mgit-at/ansible-vault-tools/releases
  [ansible vault]: https://docs.ansible.com/ansible/latest/vault_guide/index.html
  [binary diff]:  https://git-scm.com/docs/gitattributes#_performing_text_diffs_of_binary_files
