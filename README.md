@@ -72,15 +72,15 @@ vault.yml diff=ansible-vault merge=ansible-vault
 
 The drivers in the next sections go into the git configuration. As they can run code
 from the repository (see [Security](#security)), don't put them into `~/.gitconfig`
-directly. Put them into their own file, eg. `~/.config/git/ansible-vault`, and include
+directly. Put them into their own file, eg. `~/.config/ansible-vault-tools/gitconfig`, and include
 it only for repositories with a remote you trust (needs git 2.36):
 
 ```ini
 # ~/.gitconfig
 [includeIf "hasconfig:remote.*.url:git@git.example.com:infra/**"]
-	path = ~/.config/git/ansible-vault
+	path = ~/.config/ansible-vault-tools/gitconfig
 [includeIf "hasconfig:remote.*.url:https://git.example.com/infra/**"]
-	path = ~/.config/git/ansible-vault
+	path = ~/.config/ansible-vault-tools/gitconfig
 ```
 
 The remote URL is in your `.git/config`, a cloned repository cannot set it. This is
@@ -97,7 +97,7 @@ effective [binary diff][]. Some other projects use this to do some
 [pretty cool stuff][spaceman-diff].
 
 ```ini
-# ~/.config/git/ansible-vault
+# ~/.config/ansible-vault-tools/gitconfig
 [diff "ansible-vault"]
 	textconv = ansible-vault-view
 	# Do not cache the vault contents
@@ -126,7 +126,7 @@ conflicts, `$EDITOR` is opened allowing you to resolve the conflict before the
 merged file is re-encrypted.
 
 ```ini
-# ~/.config/git/ansible-vault
+# ~/.config/ansible-vault-tools/gitconfig
 [merge "ansible-vault"]
 	name = ansible-vault merge driver
 	driver = ansible-vault-merge -- %O %A %B %P
