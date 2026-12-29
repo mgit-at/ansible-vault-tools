@@ -11,4 +11,5 @@ fi
 
 # git aborts the whole diff when textconv fails, so show vaults we have no password for
 # in their encrypted form
-ansible-vault view "$1" || cat "$1"
+# --: file names come from the repository and may look like options
+ansible-vault view -- "$1" || cat -- "$1"

@@ -63,7 +63,7 @@ trap 'exit 1' HUP INT TERM
 
 decrypt() {
     if test -s "$1"; then
-        ansible-vault decrypt --output "$2" "$1" > /dev/null
+        ansible-vault decrypt --output "$2" -- "$1" > /dev/null
     else
         # git passes an empty BASE when both sides added the file
         : > "$2"
@@ -72,7 +72,7 @@ decrypt() {
 
 # keeps the file name, so the editor detects the file type
 mkdir "$WORKDIR/merged" || die "cannot create a temporary directory"
-MERGED=$WORKDIR/merged/$(basename "$LOCATION")
+MERGED=$WORKDIR/merged/$(basename -- "$LOCATION")
 
 decrypt "$BASE" "$WORKDIR/base" || die "cannot decrypt the common ancestor"
 decrypt "$CURRENT" "$MERGED" || die "cannot decrypt the current version"
@@ -91,6 +91,10 @@ if test $conflicts -gt 0; then
     fi
 fi
 
-ansible-vault encrypt --output "$WORKDIR/encrypted" "$MERGED" > /dev/null \
+# Keep the vault ID of the current version. The configured default identity may be a
+# different one, readable by other people.
+VAULT_ID=$(head -n 1 "$CURRENT" | cut -s -d ';' -f 4)
+ansible-vault encrypt ${VAULT_ID:+"--encrypt-vault-id=$VAULT_ID"} \
+    --output "$WORKDIR/encrypted" "$MERGED" > /dev/null \
     || die "cannot encrypt the merge result"
 cat "$WORKDIR/encrypted" > "$CURRENT" || die "cannot write the merge result"
