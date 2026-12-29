@@ -1,5 +1,22 @@
 # ansible-vault-tools changelog
 
+## v3.0.0 (2026-12-29)
+
+Development continues at [mgit-at/ansible-vault-tools][]. The major version marks
+the new maintainer. The commands and the git configuration stay compatible, except
+that merges now need the vault ID of the file to be configured.
+
+ * Security: ansible-vault-merge keeps the vault ID of the current version. It
+   used to encrypt with the default identity, eg. a `prod` vault with the `dev`
+   password. If the vault ID is not configured, the merge stops as a conflict.
+ * Security: ansible-vault-view no longer treats file names as options. A file
+   named `--vault-password-file=...` could run code from the repository.
+ * Security: README recommends to enable the git integration only for trusted
+   repositories, as their `ansible.cfg` can run code
+ * Pin the GitHub Actions to commits
+
+ [mgit-at/ansible-vault-tools]: https://github.com/mgit-at/ansible-vault-tools
+
 ## v2.1.0 (2026-12-22)
 
  * Fixed tabs in README

@@ -22,7 +22,7 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: pack
@@ -32,7 +32,7 @@ jobs:
           make install prefix="$PWD/dist/$name"
           cp LICENSE README.md CHANGES.md "dist/$name/"
           tar -C dist --owner=0 --group=0 -czf "dist/$name.tar.gz" "$name"
-      - uses: actions/attest-build-provenance@v4
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: dist/*.tar.gz
       - run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes "See CHANGES.md" dist/*.tar.gz
